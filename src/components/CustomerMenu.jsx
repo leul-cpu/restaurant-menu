@@ -1,95 +1,82 @@
 import React, { useState, useMemo } from 'react';
-import { useDatabase } from '../context/DatabaseContext';
+import { menuData } from '../data/menuData';
 
-export default function CustomerMenu({ onNavigateToAdmin }) {
-  const { restaurantName, categories, menuItems, currencySymbol } = useDatabase();
-  const [activeCategory, setActiveCategory] = useState('all');
+export default function CustomerMenu() {
+  const [activeTab, setActiveTab] = useState('foods'); // 'foods', 'drinks', 'extras'
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedTag, setSelectedTag] = useState('All');
-  const [hideSoldOut, setHideSoldOut] = useState(false);
 
-  // Extract all unique dietary tags across items
-  const allTags = useMemo(() => {
-    const tags = new Set(['All']);
-    menuItems.forEach(item => {
-      item.dietaryTags?.forEach(tag => tags.add(tag));
-    });
-    return Array.from(tags);
-  }, [menuItems]);
+  // Main Categories definition
+  const mainTabs = [
+    { id: 'foods', name: 'Foods', icon: '🍽️' },
+    { id: 'drinks', name: 'Drinks', icon: '🍹' },
+    { id: 'extras', name: 'Extras & Takeaway', icon: '🥡' }
+  ];
 
-  // Filter items based on criteria
-  const filteredItemsGrouped = useMemo(() => {
-    const filtered = menuItems.filter(item => {
-      // 1. Category Filter (for scrolling, all are rendered but this lets us check if we need sections)
-      if (activeCategory !== 'all' && item.categoryId !== activeCategory) {
-        return false;
-      }
-      // 2. Search Query Filter
-      if (searchQuery.trim() !== '') {
-        const query = searchQuery.toLowerCase();
-        const matchesTitle = item.title.toLowerCase().includes(query);
-        const matchesDesc = item.description.toLowerCase().includes(query);
-        if (!matchesTitle && !matchesDesc) return false;
-      }
-      // 3. Dietary Tag Filter
-      if (selectedTag !== 'All') {
-        if (!item.dietaryTags?.includes(selectedTag)) return false;
-      }
-      // 4. Availability Filter
-      if (hideSoldOut && !item.isAvailable) {
-        return false;
-      }
-      return true;
-    });
+  // Helper to filter items based on search query
+  const filteredData = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    const categoriesList = menuData.categories[activeTab] || [];
 
-    // Group by category
-    const grouped = {};
-    categories.forEach(cat => {
-      const itemsInCat = filtered.filter(item => item.categoryId === cat.id);
-      if (itemsInCat.length > 0) {
-        grouped[cat.id] = {
-          category: cat,
-          items: itemsInCat.sort((a, b) => a.sortOrder - b.sortOrder)
-        };
-      }
-    });
+    if (!query) return categoriesList;
 
-    return grouped;
-  }, [categories, menuItems, activeCategory, searchQuery, selectedTag, hideSoldOut]);
-
-  // Smooth scroll to selected category section
-  const handleCategoryClick = (catId) => {
-    setActiveCategory(catId);
-    if (catId === 'all') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else {
-      setTimeout(() => {
-        const element = document.getElementById(`category-section-${catId}`);
-        if (element) {
-          const offset = 40; // Small padding offset for clean breathing room
-          const elementPosition = element.getBoundingClientRect().top;
-          const offsetPosition = elementPosition + window.pageYOffset - offset;
-          window.scrollTo({
-            top: offsetPosition,
-            behavior: 'smooth'
-          });
-        }
-      }, 50);
-    }
-  };
+    return categoriesList.map(cat => {
+      const filteredItems = cat.items.filter(item => 
+        item.name.toLowerCase().includes(query) || 
+        (item.desc && item.desc.toLowerCase().includes(query))
+      );
+      return {
+        ...cat,
+        items: filteredItems
+      };
+    }).filter(cat => cat.items.length > 0);
+  }, [activeTab, searchQuery]);
 
   return (
     <div className="customer-view">
-      {/* Dynamic Brand Hero */}
+      {/* Brand Hero */}
       <header className="customer-hero">
-        <h2>{restaurantName}</h2>
+        <h2>{menuData.restaurantName}</h2>
         <div className="decorative-divider"></div>
-        <p>Est. table menu • No. 04</p>
+        <p>Menu Card</p>
       </header>
 
-      {/* Elegant Search & Filters */}
-      <div className="search-filter-box">
-        <div className="search-input-wrapper">
+      {/* Main Tab Navigation */}
+      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem', justifyContent: 'center' }}>
+        {mainTabs.map(tab => (
+          <button
+            key={tab.id}
+            onClick={() => {
+              setActiveTab(tab.id);
+              setSearchQuery('');
+            }}
+            style={{
+              flex: 1,
+              padding: '0.75rem 0.5rem',
+              borderRadius: 'var(--radius-sm)',
+              border: activeTab === tab.id ? '1px solid var(--color-gold)' : '1px solid var(--border-warm)',
+              backgroundColor: activeTab === tab.id ? 'var(--color-gold-bg)' : 'var(--bg-card)',
+              color: activeTab === tab.id ? 'var(--color-gold)' : 'var(--text-main)',
+              fontFamily: 'var(--font-sans)',
+              fontWeight: '600',
+              fontSize: '0.9rem',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.35rem',
+              boxShadow: activeTab === tab.id ? 'var(--shadow-warm-sm)' : 'none',
+              transition: 'all var(--transition-normal)'
+            }}
+          >
+            <span>{tab.icon}</span>
+            <span>{tab.name}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Search Input */}
+      <div className="search-filter-box" style={{ marginBottom: '2rem' }}>
+        <div className="search-input-wrapper" style={{ margin: 0 }}>
           <svg className="search-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
@@ -97,107 +84,66 @@ export default function CustomerMenu({ onNavigateToAdmin }) {
           <input
             type="text"
             className="search-input"
-            placeholder="Search courses, ingredients, pairing..."
+            placeholder={`Search ${activeTab}...`}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
-
-        {/* Dietary Tag Slider */}
-        <div className="tags-scroll-container">
-          {allTags.map(tag => (
-            <button
-              key={tag}
-              className={`tag-filter-pill ${selectedTag === tag ? 'active' : ''}`}
-              onClick={() => setSelectedTag(tag)}
-            >
-              {tag}
-            </button>
-          ))}
-        </div>
-
-        {/* Toggle out of stock */}
-        <div className="flex-between" style={{ padding: '0 0.5rem' }}>
-          <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-sub)' }}>
-            Only show available items
-          </span>
-          <div 
-            className={`switch-track ${hideSoldOut ? 'active' : 'inactive'}`} 
-            onClick={() => setHideSoldOut(!hideSoldOut)}
-            style={{ width: '46px', height: '22px', cursor: 'pointer' }}
-          >
-            <div 
-              className="switch-thumb" 
-              style={{ 
-                width: '14px', 
-                height: '14px', 
-                transform: hideSoldOut ? 'translateX(24px)' : 'translateX(0)' 
-              }}
-            />
-          </div>
-        </div>
       </div>
 
-      {/* Menu Card Sections */}
+      {/* Menu Categories & Items */}
       <div className="menu-sections-wrapper">
-        {Object.keys(filteredItemsGrouped).length === 0 ? (
+        {filteredData.length === 0 ? (
           <div className="paper-card" style={{ padding: '3.5rem 2rem', textAlign: 'center', color: 'var(--text-sub)' }}>
             <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>🍽️</div>
-            <h3 style={{ marginBottom: '0.5rem' }}>No Menu Items Found</h3>
-            <p style={{ fontSize: '0.9rem' }}>Try searching for a different course, ingredient, or resetting filters.</p>
+            <h3 style={{ marginBottom: '0.5rem' }}>No Items Found</h3>
+            <p style={{ fontSize: '0.9rem' }}>Try adjusting your search query.</p>
           </div>
         ) : (
-          Object.values(filteredItemsGrouped).map(({ category, items }) => (
-            <section 
-              key={category.id} 
-              id={`category-section-${category.id}`} 
-              className="category-section"
-            >
-              <h3 className="category-title">
-                <span>{category.icon}</span>
-                <span>{category.name}</span>
+          filteredData.map(category => (
+            <section key={category.id} className="category-section" style={{ marginBottom: '2.5rem' }}>
+              <h3 className="category-title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.25rem', borderBottom: '1px solid var(--border-warm)', paddingBottom: '0.5rem' }}>
+                <span style={{ fontSize: '1.5rem' }}>{category.icon}</span>
+                <span style={{ fontSize: '1.4rem' }}>{category.name}</span>
               </h3>
 
-              <div className="menu-items-grid">
-                {items.map(item => (
-                  <div 
-                    key={item.id} 
-                    className={`paper-card menu-item-card ${!item.isAvailable ? 'sold-out' : ''}`}
-                  >
-                    {!item.isAvailable && (
-                      <div className="sold-out-badge">Sold Out</div>
-                    )}
-                    
-                    {item.imageUrl && (
-                      <div className="menu-item-image-wrapper">
-                        <img 
-                          className="menu-item-image" 
-                          src={item.imageUrl} 
-                          alt={item.title} 
-                          loading="lazy"
-                        />
-                      </div>
-                    )}
-
-                    <div className="menu-item-details">
-                      <div className="menu-item-header">
-                        <h4 className="menu-item-title">{item.title}</h4>
-                        <span className="menu-item-price">{currencySymbol}{item.price.toFixed(2)}</span>
-                      </div>
-                      <p className="menu-item-description">{item.description}</p>
-                      
-                      {item.dietaryTags && item.dietaryTags.length > 0 && (
-                        <div className="dietary-tags-row">
-                          {item.dietaryTags.map(tag => (
-                            <span 
-                              key={tag} 
-                              className={`dietary-badge ${tag.toLowerCase().includes('vegan') ? 'vegan' : 'gluten-free'}`}
-                            >
-                              {tag.toLowerCase().includes('vegan') ? '🌱' : '🌾'} {tag}
-                            </span>
-                          ))}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                {category.items.map((item, idx) => (
+                  <div key={idx} className="paper-card" style={{ padding: '1.25rem', transition: 'all var(--transition-normal)' }}>
+                    <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'center' }}>
+                      {item.image && (
+                        <div style={{ flexShrink: 0, width: '80px', height: '80px', borderRadius: 'var(--radius-sm)', overflow: 'hidden', border: '1px solid var(--border-warm)' }}>
+                          <img 
+                            src={item.image} 
+                            alt={item.name} 
+                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                            loading="lazy"
+                          />
                         </div>
                       )}
+                      
+                      <div style={{ flexGrow: 1 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '1rem', marginBottom: item.desc ? '0.35rem' : '0' }}>
+                          <h4 style={{ fontSize: '1.1rem', fontWeight: '600', color: 'var(--text-main)', fontFamily: 'var(--font-sans)', lineHeight: '1.2' }}>
+                            {item.name}
+                          </h4>
+                          {item.price !== undefined && item.price !== null && (
+                            <span style={{ fontSize: '1.1rem', fontWeight: '700', color: 'var(--color-gold)', fontFamily: 'var(--font-sans)', whiteSpace: 'nowrap' }}>
+                              {item.price.toFixed(2)} <span style={{ fontSize: '0.75rem', fontWeight: '500' }}>ETB</span>
+                            </span>
+                          )}
+                        </div>
+                        {item.desc && (
+                          <p style={{ fontSize: '0.85rem', color: 'var(--text-sub)', lineHeight: '1.4' }}>
+                            {item.desc}
+                          </p>
+                        )}
+                        {item.type && (
+                          <span className={`dietary-badge ${item.type === 'Extra' ? 'vegan' : 'gluten-free'}`} style={{ marginTop: '0.5rem', display: 'inline-block' }}>
+                            {item.type}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -207,43 +153,15 @@ export default function CustomerMenu({ onNavigateToAdmin }) {
         )}
       </div>
 
-      {/* Decorative Printed Footer with Backdoor Staff Link */}
-      <footer className="footer-area">
-        <div style={{ fontSize: '1.25rem' }}>🫖</div>
-        <p className="footer-text">
-          Thank you for dining with us at <strong>{restaurantName}</strong>.
+      {/* Footer */}
+      <footer className="footer-area" style={{ marginTop: '3rem', borderTop: '1px solid var(--border-warm)', paddingTop: '2rem' }}>
+        <p className="footer-text" style={{ fontSize: '0.95rem', fontWeight: '600', color: 'var(--text-main)', marginBottom: '0.25rem' }}>
+          {menuData.vatNote}
         </p>
-        <p className="footer-text" style={{ fontSize: '0.75rem' }}>
-          All prices include local VAT and service charge.
+        <p className="footer-text" style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+          Scan QR code to view this menu anytime.
         </p>
-        <button 
-          onClick={onNavigateToAdmin} 
-          className="staff-link"
-        >
-          Staff Access
-        </button>
       </footer>
-
-      {/* Sticky Bottom Navigation Bar (QR Mobile-First Focus) */}
-      <nav className="bottom-nav-bar">
-        <button
-          className={`bottom-nav-item ${activeCategory === 'all' ? 'active' : ''}`}
-          onClick={() => handleCategoryClick('all')}
-        >
-          <span className="bottom-nav-icon">📖</span>
-          <span className="bottom-nav-label">All</span>
-        </button>
-        {categories.map(cat => (
-          <button
-            key={cat.id}
-            className={`bottom-nav-item ${activeCategory === cat.id ? 'active' : ''}`}
-            onClick={() => handleCategoryClick(cat.id)}
-          >
-            <span className="bottom-nav-icon">{cat.icon || '🍽️'}</span>
-            <span className="bottom-nav-label">{cat.name}</span>
-          </button>
-        ))}
-      </nav>
     </div>
   );
 }
